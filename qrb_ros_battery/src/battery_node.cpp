@@ -10,6 +10,7 @@
 #include <iostream>
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
+#include <sstream>
 #include <string>
 
 using namespace std::chrono_literals;
@@ -34,7 +35,11 @@ float BatteryStatsReader::safestof(std::string & str)
 {
   if (str == "EMPTY")
     return -1;
-  return std::stof(str);
+  try {
+    return std::stof(str);
+  } catch (const std::exception &) {
+    return -1;
+  }
 }
 
 void BatteryStatsReader::pack_battery_state_msg(std::map<std::string, std::string> & data,
@@ -99,7 +104,7 @@ void BatteryStatsReader::pack_battery_state_msg(std::map<std::string, std::strin
   else if (data["technology"] == "LiMn")
     msg->power_supply_technology = 6;
 
-  msg->present = std::stoi(data["present"]);  // 1
+  msg->present = data["present"] == "1";  // 1
 
   msg->location = "battery_stats";
   msg->serial_number = "battery_stats";
@@ -132,6 +137,11 @@ void BatteryStatsReader::timer_callback()
   std::unique_ptr<std::string> data;
   auto msg = std::make_unique<sensor_msgs::msg::BatteryState>();
   auto ret = bc_.get_battery_stats(data);
+  if (!ret || !data) {
+    RCLCPP_WARN_THROTTLE(
+        this->get_logger(), *this->get_clock(), 10000, "get battery stats from service failed");
+    return;
+  }
   RCLCPP_DEBUG(this->get_logger(), "get battery state data: %s", (*data).c_str());
 
   auto bstatmap = string_to_map(std::move(data));

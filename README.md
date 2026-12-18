@@ -5,12 +5,13 @@
   <p>ROS Packages for Battery State on Qualcomm Robotics Platforms</p>
 
   <a href="https://ubuntu.com/download/qualcomm-iot" target="_blank"><img src="https://img.shields.io/badge/Qualcomm%20Ubuntu-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Qualcomm Ubuntu"></a>
-  <a href="https://docs.ros.org/en/jazzy/" target="_blank"><img src="https://img.shields.io/badge/ROS%20Jazzy-1c428a?style=for-the-badge&logo=ros&logoColor=white" alt="Jazzy"></a>
+  <a href="https://docs.ros.org/en/lyrical/" target="_blank"><img src="https://img.shields.io/badge/ROS%20Lyrical-1c428a?style=for-the-badge&logo=ros&logoColor=white" alt="Lyrical"></a>
 
 </div>
 
 > [!NOTE]
-> This repository is currently migrating to ROS 2 Lyrical. Documentation may still reference Jazzy, and some features may not be fully supported yet.
+> This repository targets ROS 2 Lyrical.
+> Building requires CMake 3.20+ and a compiler with C17 / C++20 support (the default on Lyrical).
 
 
 ---
@@ -104,8 +105,8 @@ The `Battery Service` is a background service designed to provide APIs for clien
 ## ✨ Installation
 
 > [!IMPORTANT]
-> **PREREQUISITES**: The following steps need to be run on **Qualcomm Ubuntu** and **ROS Jazzy**.<br>
-> Reference [Install Ubuntu on Qualcomm IoT Platforms](https://ubuntu.com/download/qualcomm-iot) and [Install ROS Jazzy](https://docs.ros.org/en/jazzy/index.html) to setup environment. <br>
+> **PREREQUISITES**: The following steps need to be run on **Qualcomm Ubuntu** and **ROS Lyrical**.<br>
+> Reference [Install Ubuntu on Qualcomm IoT Platforms](https://ubuntu.com/download/qualcomm-iot) and [Install ROS Lyrical](https://docs.ros.org/en/lyrical/index.html) to setup environment. <br>
 > For Qualcomm Linux, please check out the [Qualcomm Intelligent Robotics Product SDK](https://docs.qualcomm.com/bundle/publicresource/topics/80-70018-265/introduction_1.html?vproduct=1601111740013072&version=1.4&facet=Qualcomm%20Intelligent%20Robotics%20Product%20(QIRP)%20SDK) documents.
 
 Add Qualcomm IOT PPA for Ubuntu:
@@ -119,7 +120,7 @@ sudo apt update
 Install Debian package:
 
 ```bash
-sudo apt install ros-jazzy-qrb-ros-battery qcom-battery-service
+sudo apt install ros-lyrical-qrb-ros-battery qcom-battery-service
 ```
 
 ## 🚀 Usage
@@ -127,7 +128,7 @@ sudo apt install ros-jazzy-qrb-ros-battery qcom-battery-service
 ### Start the battery node
 
 ```bash
-source /opt/ros/jazzy/setup.bash
+source /opt/ros/lyrical/setup.bash
 ros2 run qrb_ros_battery battery_node
 ```
 The output for these commands:
@@ -187,14 +188,14 @@ sudo apt update
 
 sudo apt install qcom-battery-service \
   libdbus-1-dev \
-  ros-dev-tools \
+  ros-dev-tools
 ```
 
 ### Build
 Download the source code and build with colcon
 
 ```bash
-source /opt/ros/jazzy/setup.bash
+source /opt/ros/lyrical/setup.bash
 git clone https://github.com/qualcomm-qrb-ros/qrb_ros_battery.git
 colcon build
 ```

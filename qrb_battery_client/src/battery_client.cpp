@@ -12,7 +12,6 @@ const char * const SERVER_BUS_NAME = "in.battery_server";
 const char * const INTERFACE_NAME = "in.battery_server.system";
 const char * const SERVER_OBJECT_PATH_NAME = "/in/battery_system/server";
 const char * const METHOD_NAME = "get_battery_stats";
-const char * const MATCH_RULES = "type='method_call',interface='in.battery_server.system'";
 
 namespace qrb
 {
@@ -39,6 +38,7 @@ void BatteryClient::close_connection()
 {
   if (_conn != NULL) {
     dbus_connection_unref(_conn);
+    _conn = NULL;
   }
 }
 
@@ -46,7 +46,7 @@ bool BatteryClient::get_server_msg(std::unique_ptr<std::string> & msg)
 {
   DBusMessage * request;
   DBusError error;
-  DBusPendingCall * pending;
+  DBusPendingCall * pending = NULL;
   dbus_error_init(&error);
 
   // Constructs a new message to invoke a method on a remote object
@@ -57,36 +57,37 @@ bool BatteryClient::get_server_msg(std::unique_ptr<std::string> & msg)
   }
 
   // Queues a message to send, as with dbus_connection_send()
-  if (!dbus_connection_send_with_reply(_conn, request, &pending, -1)) {
+  bool sent = dbus_connection_send_with_reply(_conn, request, &pending, -1);
+  dbus_message_unref(request);
+  if (!sent || pending == NULL) {
     fprintf(stderr, "Error in dbus_connection_send_with_reply\n");
-    return false;
-  }
-  if (pending == NULL) {
-    fprintf(stderr, "pending return is NULL");
     return false;
   }
 
   dbus_connection_flush(_conn);
 
-  // Release message
-  dbus_message_unref(request);
-
   // Wait for reply
   dbus_pending_call_block(pending);
 
-  // Get the reply
-  DBusMessage * reply;
-  if ((reply = dbus_pending_call_steal_reply(pending)) == NULL) {
-    fprintf(stderr, "Error in dbus_pending_call_steal_reply");
+  // Get the reply and release pending call
+  DBusMessage * reply = dbus_pending_call_steal_reply(pending);
+  dbus_pending_call_unref(pending);
+  if (reply == NULL) {
+    fprintf(stderr, "Error in dbus_pending_call_steal_reply\n");
     return false;
   }
 
-  // Release pending call
-  dbus_pending_call_unref(pending);
+  // An error reply (e.g. ServiceUnknown) also carries a string argument
+  if (dbus_set_error_from_message(&error, reply)) {
+    print_dus_error(error);
+    dbus_message_unref(reply);
+    return false;
+  }
 
   char * raw_cstr;
   if (!dbus_message_get_args(reply, &error, DBUS_TYPE_STRING, &raw_cstr, DBUS_TYPE_INVALID)) {
-    fprintf(stderr, "Did not get arguments in reply\n");
+    print_dus_error(error);
+    dbus_message_unref(reply);
     return false;
   }
 
@@ -99,30 +100,18 @@ bool BatteryClient::get_server_msg(std::unique_ptr<std::string> & msg)
 
 bool BatteryClient::get_battery_stats(std::unique_ptr<std::string> & msg)
 {
-  DBusError match_error;
-  dbus_error_init(&match_error);
-  dbus_bus_add_match(_conn, MATCH_RULES, &match_error);
-  if (dbus_error_is_set(&match_error)) {
-    print_dus_error(match_error);
+  if (_conn == NULL) {
     return false;
   }
-
-  auto ret = get_server_msg(msg);
-
-  DBusError release_error;
-  dbus_error_init(&release_error);
-  if (dbus_bus_release_name(_conn, SERVER_BUS_NAME, &release_error) == -1) {
-    if (dbus_error_is_set(&release_error)) {
-      print_dus_error(release_error);
-    }
-  }
-
-  return ret;
+  // A method reply is routed back to the caller without any match rule, so no
+  // per-call dbus_bus_add_match: it leaked one rule per call until the bus limit
+  // (max_match_rules_per_connection) was reached.
+  return get_server_msg(msg);
 }
 
 void BatteryClient::print_dus_error(DBusError & dbus_error)
 {
-  fprintf(stderr, "Get Dbus error: %s\n", dbus_error.message);
+  fprintf(stderr, "Get Dbus error: %s\n", dbus_error.message ? dbus_error.message : "unknown");
   dbus_error_free(&dbus_error);
 }
 
